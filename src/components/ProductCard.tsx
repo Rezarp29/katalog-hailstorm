@@ -113,20 +113,35 @@ export function ProductCard({
             <span>{stockText}</span>
           </div>
 
-          {/* Daftar Varian Ukuran (tanpa angka stok per size) */}
+          {/* Daftar Varian Ukuran + Jumlah Stok per Size */}
           <div className="flex flex-wrap gap-1">
-            {article.variants.map((variant) => (
-              <span
-                key={`${variant.itemId}-${variant.sku}-${variant.displayLabel}`}
-                className={`inline-flex min-w-[24px] items-center justify-center rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium sm:text-[11px] ${
-                  article.hasStock
-                    ? "border-zinc-700/80 bg-zinc-900/90 text-zinc-200"
-                    : "border-zinc-800/80 bg-zinc-950/60 text-zinc-600"
-                }`}
-              >
-                {variant.displayLabel}
-              </span>
-            ))}
+            {article.variants.map((variant) => {
+              const isOut = variant.stock <= 0;
+              return (
+                <span
+                  key={`${variant.itemId}-${variant.sku}-${variant.displayLabel}`}
+                  title={
+                    isOut
+                      ? `${variant.displayLabel}: Habis (0 Pcs)`
+                      : `${variant.displayLabel}: ${variant.stock} Pcs`
+                  }
+                  className={`inline-flex items-center gap-1 rounded border px-1.5 py-0.5 font-mono text-[10px] font-medium tabular-nums sm:text-[11px] ${
+                    isOut
+                      ? "border-zinc-800/80 bg-zinc-950/60 text-zinc-600 line-through opacity-45"
+                      : "border-zinc-700/80 bg-zinc-900/90 text-zinc-100"
+                  }`}
+                >
+                  <span className="font-semibold">{variant.displayLabel}</span>
+                  <span
+                    className={
+                      isOut ? "text-zinc-600" : "text-emerald-400"
+                    }
+                  >
+                    {variant.stock}
+                  </span>
+                </span>
+              );
+            })}
           </div>
         </div>
       </div>

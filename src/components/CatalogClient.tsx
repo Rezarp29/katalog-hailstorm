@@ -158,9 +158,13 @@ export function CatalogClient({ initialArticles }: CatalogClientProps) {
   };
 
   const handleOpenArticle = useCallback((article: ProductArticle) => {
+    const firstAvailableIdx = Math.max(
+      0,
+      article.variants.findIndex((v) => v.stock > 0)
+    );
     setSelectedModal({
       article,
-      variantIndex: 0,
+      variantIndex: firstAvailableIdx,
       fromQrScan: false,
     });
   }, []);

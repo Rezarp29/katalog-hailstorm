@@ -340,35 +340,67 @@ export function ProductModal({
                 </div>
               </div>
 
-              {/* Pilihan Varian Ukuran (Lega untuk jempol, tanpa angka stok per size) */}
+              {/* Pilihan Varian Ukuran + Detail Stok per Size */}
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between">
+                <div className="flex items-center justify-between gap-2">
                   <span className="font-mono text-[11px] font-semibold tracking-wider text-zinc-300 uppercase">
-                    Pilih Ukuran / Varian
+                    Pilih Ukuran / Stok per Size
                   </span>
                   <span className="font-mono text-[11px] text-zinc-500">
-                    Terpilih:{" "}
-                    <strong className="text-zinc-200">
-                      {selectedVariant?.displayLabel || "All Size"}
+                    {selectedVariant?.displayLabel || "All Size"}:{" "}
+                    <strong
+                      className={
+                        (selectedVariant?.stock ?? 0) > 0
+                          ? "text-emerald-400"
+                          : "text-zinc-500"
+                      }
+                    >
+                      {(selectedVariant?.stock ?? 0) > 0
+                        ? `${selectedVariant.stock} Pcs`
+                        : "Habis"}
                     </strong>
                   </span>
                 </div>
 
-                <div className="grid grid-cols-3 gap-2.5 sm:grid-cols-4">
+                <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
                   {article.variants.map((variant, idx) => {
                     const isSelected = idx === selectedVariantIdx;
+                    const isOut = variant.stock <= 0;
                     return (
                       <button
                         key={`${variant.itemId}-${variant.sku}-${idx}`}
                         type="button"
                         onClick={() => setSelectedVariantIdx(idx)}
-                        className={`flex min-h-[48px] cursor-pointer items-center justify-center rounded-xl border px-3 py-2.5 text-center font-mono text-sm font-bold transition-all active:scale-[0.97] ${
+                        className={`flex min-h-[54px] cursor-pointer flex-col items-center justify-center rounded-xl border px-2.5 py-2 text-center font-mono transition-all active:scale-[0.97] ${
                           isSelected
                             ? "border-white bg-white text-black shadow-md"
-                            : "border-zinc-700/90 bg-zinc-900/90 text-zinc-100 hover:border-zinc-400"
+                            : isOut
+                              ? "border-zinc-800/80 bg-zinc-950/60 text-zinc-600 hover:border-zinc-700"
+                              : "border-zinc-700/90 bg-zinc-900/90 text-zinc-100 hover:border-zinc-400"
                         }`}
                       >
-                        {variant.displayLabel}
+                        <span
+                          className={`text-sm font-bold leading-tight ${
+                            isOut && !isSelected
+                              ? "line-through opacity-60"
+                              : ""
+                          }`}
+                        >
+                          {variant.displayLabel}
+                        </span>
+                        <span
+                          className={`mt-0.5 text-[10.5px] font-semibold tabular-nums ${
+                            isSelected
+                              ? isOut
+                                ? "text-zinc-600"
+                                : "text-emerald-700"
+                              : isOut
+                                ? "text-zinc-600"
+                                : "text-emerald-400"
+                          }`}
+                        >
+                          {isOut ? "Habis (0)" : `${variant.stock} Pcs`}
+                        </span>
                       </button>
                     );
                   })}
