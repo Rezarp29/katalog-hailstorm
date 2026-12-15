@@ -1,0 +1,77 @@
+@import "tailwindcss";
+
+:root {
+  color-scheme: dark;
+  --bg-canvas: #050505;
+  --bg-surface: #0e0e10;
+  --bg-elevated: #16161a;
+  --border-subtle: rgba(255, 255, 255, 0.1);
+  --text-primary: #fafafa;
+  --text-secondary: #a1a1aa;
+}
+
+html {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  scroll-behavior: smooth;
+  -webkit-tap-highlight-color: transparent;
+}
+
+body {
+  background-color: var(--bg-canvas);
+  color: var(--text-primary);
+  font-family: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont,
+    Roboto, "Helvetica Neue", Arial, sans-serif;
+  overflow-x: hidden;
+}
+
+/* Membalik SVG berlatar putih agar tampil tajam berwarna putih transparan di tema gelap */
+.logo-on-dark {
+  filter: invert(1);
+  mix-blend-mode: screen;
+}
+
+/* Scrollbar minimalis gelap */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: #0a0a0a;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #27272a;
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: #3f3f46;
+}
+
+/* Sembunyikan scrollbar horizontal untuk bar filter mobile */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+@keyframes qr-scan-line {
+  0%,
+  100% {
+    transform: translateY(8%);
+    opacity: 0.7;
+  }
+  50% {
+    transform: translateY(88%);
+    opacity: 1;
+  }
+}
+
+.animate-qr-scan {
+  animation: qr-scan-line 2.2s ease-in-out infinite;
+}
