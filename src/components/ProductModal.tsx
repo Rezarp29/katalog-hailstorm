@@ -278,31 +278,42 @@ export function ProductModal({
                   {article.name}
                 </h2>
 
-                {/* SKU & Copy */}
-                <div className="flex flex-wrap items-center gap-2 pt-0.5">
-                  <span className="font-mono text-xs text-zinc-400">
-                    SKU:{" "}
-                    <strong className="font-semibold text-zinc-100">
-                      {selectedVariant?.sku || article.primarySku}
-                    </strong>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={handleCopySku}
-                    className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-800 bg-zinc-900/90 px-2.5 py-1 font-mono text-[10px] text-zinc-300 transition hover:border-zinc-600 hover:text-white"
-                  >
-                    {copiedSku ? (
-                      <>
-                        <Check className="h-3 w-3 text-emerald-400" />
-                        <span className="text-emerald-400">Disalin</span>
-                      </>
-                    ) : (
-                      <>
-                        <Copy className="h-3 w-3" />
-                        <span>Salin SKU</span>
-                      </>
-                    )}
-                  </button>
+                {/* SKU, Barcode & Copy */}
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5 pt-0.5">
+                  <div className="flex items-center gap-2">
+                    <span className="font-mono text-xs text-zinc-400">
+                      SKU:{" "}
+                      <strong className="font-semibold text-zinc-100">
+                        {selectedVariant?.sku || article.primarySku}
+                      </strong>
+                    </span>
+                    <button
+                      type="button"
+                      onClick={handleCopySku}
+                      className="inline-flex cursor-pointer items-center gap-1 rounded border border-zinc-800 bg-zinc-900/90 px-2 py-0.5 font-mono text-[10px] text-zinc-300 transition hover:border-zinc-600 hover:text-white"
+                    >
+                      {copiedSku ? (
+                        <>
+                          <Check className="h-3 w-3 text-emerald-400" />
+                          <span className="text-emerald-400">Disalin</span>
+                        </>
+                      ) : (
+                        <>
+                          <Copy className="h-3 w-3" />
+                          <span>Salin SKU</span>
+                        </>
+                      )}
+                    </button>
+                  </div>
+
+                  {selectedVariant?.barcode && (
+                    <span className="inline-flex items-center gap-1 rounded border border-zinc-800 bg-zinc-950 px-2 py-0.5 font-mono text-[11px] text-zinc-300">
+                      <span className="text-zinc-500">Barcode:</span>
+                      <strong className="font-semibold text-zinc-100">
+                        {selectedVariant.barcode}
+                      </strong>
+                    </span>
+                  )}
                 </div>
               </div>
 

@@ -313,7 +313,7 @@ export function QrScannerModal({
                 Scan QR Hangtag
               </h2>
               <p className="font-mono text-[10px] text-zinc-400">
-                Arahkan kamera ke QR Code SKU produk
+                Arahkan kamera ke QR Code Barcode / SKU produk
               </p>
             </div>
           </div>
@@ -446,7 +446,7 @@ export function QrScannerModal({
                 <AlertCircle className="mt-0.5 h-4 w-4 shrink-0 text-amber-400" />
                 <div className="min-w-0 flex-1 space-y-2">
                   <p className="text-xs font-semibold text-amber-200">
-                    SKU tidak ditemukan di katalog
+                    Barcode / SKU tidak ditemukan di katalog
                   </p>
                   <p className="break-all rounded bg-black/50 px-2 py-1 font-mono text-[11px] text-zinc-200">
                     {notFoundCode}

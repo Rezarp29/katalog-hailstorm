@@ -30,9 +30,24 @@ export interface RawCsvRow {
   Stock?: string;
 }
 
+export interface RawBarcodeRow {
+  No?: string;
+  Category?: string;
+  Artikel?: string;
+  Size?: string;
+  SKU?: string;
+  Barcode?: string;
+  Qty?: string;
+  Total?: string;
+  Status?: string;
+  Catatan?: string;
+}
+
 export interface ProductVariant {
   itemId: string;
   sku: string;
+  barcode?: string;
+  altCodes?: string[];
   variation: string;
   displayLabel: string;
   sellPrice: number;
@@ -45,6 +60,7 @@ export interface ProductArticle {
   name: string;
   primarySku: string;
   allSkus: string[];
+  allBarcodes: string[];
   rawCategory: string;
   mainCategory: "Brand" | "Band";
   subCategory: ProductSubCategory;

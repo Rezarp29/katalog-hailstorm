@@ -70,6 +70,13 @@ export function CatalogClient({ initialArticles }: CatalogClientProps) {
       if (article.allSkus.some((sku) => sku.toLowerCase().includes(q))) {
         return true;
       }
+      if (
+        article.allBarcodes.some((barcode) =>
+          barcode.toLowerCase().includes(q)
+        )
+      ) {
+        return true;
+      }
       return false;
     });
   }, [initialArticles, searchQuery, readyStockOnly]);
@@ -222,8 +229,8 @@ export function CatalogClient({ initialArticles }: CatalogClientProps) {
                   type="search"
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
-                  placeholder="Cari nama artikel atau SKU..."
-                  aria-label="Cari artikel berdasarkan nama atau SKU"
+                  placeholder="Cari nama artikel, SKU, atau Barcode..."
+                  aria-label="Cari artikel berdasarkan nama, SKU, atau Barcode"
                   className="h-10 w-full rounded-lg border border-zinc-800 bg-[#0e0e11] pl-9 pr-8 text-sm text-white placeholder-zinc-500 transition focus:border-zinc-400 focus:bg-[#121216] focus:outline-none"
                 />
                 {searchQuery && (

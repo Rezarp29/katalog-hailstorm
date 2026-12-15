@@ -4,6 +4,7 @@ import type {
   ProductArticle,
   ProductSubCategory,
   ProductVariant,
+  RawBarcodeRow,
   RawCsvRow,
 } from "@/types/catalog";
 
@@ -74,6 +75,17 @@ const SIZE_ORDER: Record<string, number> = {
   "SEMUA UKURAN": 20,
 };
 
+interface BarcodeEntry {
+  sku: string;
+  skuLower: string;
+  barcode: string;
+  barcodeLower: string;
+  size: string;
+  artikel: string;
+  category: string;
+  trailingNum: string | null;
+}
+
 function cleanText(value?: string): string {
   return (value ?? "").replace(/\s+/g, " ").trim();
 }
@@ -100,12 +112,30 @@ function normalizeVariationLabel(raw: string): string {
   return trimmed;
 }
 
+function extractSizeToken(label: string): string {
+  const upper = label.toUpperCase().trim();
+  const parts = upper.split(",").map((p) => p.trim());
+  return parts[parts.length - 1] || upper;
+}
+
+function extractTrailingDigits(code: string): string | null {
+  const match = code.match(/(\d+)$/);
+  return match ? match[1] : null;
+}
+
+function tokenizeWords(text: string): string[] {
+  return text
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, " ")
+    .split(" ")
+    .filter((w) => w.length >= 3 && w !== "hailstorm" && w !== "original");
+}
+
 function getVariationSortScore(label: string): [number, number, string] {
   const upper = label.toUpperCase();
   if (upper in SIZE_ORDER) {
     return [0, SIZE_ORDER[upper], upper];
   }
-  // Handle compound variations like "TS, M", "LS, XL", "MERAH, L"
   const parts = upper.split(",").map((p) => p.trim());
   if (parts.length === 2) {
     const [prefix, size] = parts;
@@ -119,33 +149,59 @@ function getVariationSortScore(label: string): [number, number, string] {
 function classifyArticle(
   name: string,
   rawCategory: string,
-  description: string
+  description: string,
+  barcodeCategory?: string
 ): { mainCategory: "Brand" | "Band"; subCategory: ProductSubCategory } {
   const n = name.toLowerCase();
   const c = rawCategory.toLowerCase();
   const d = description.toLowerCase();
+  const bc = (barcodeCategory ?? "").toLowerCase();
 
-  const isBand =
-    c.includes("band") ||
-    c.includes("cd") ||
-    c.includes("musik") ||
-    d.includes("band merchandise") ||
-    d.includes("band merch") ||
-    BAND_KEYWORDS.some((kw) => n.includes(kw));
+  let isBand: boolean;
+  if (bc.includes("band")) {
+    isBand = true;
+  } else if (bc.includes("clothing")) {
+    isBand = false;
+  } else {
+    isBand =
+      c.includes("band") ||
+      c.includes("cd") ||
+      c.includes("musik") ||
+      d.includes("band merchandise") ||
+      d.includes("band merch") ||
+      BAND_KEYWORDS.some((kw) => n.includes(kw));
+  }
 
   if (isBand) {
     return { mainCategory: "Band", subCategory: "Band" };
   }
 
-  if (c.includes("kaos") || c.includes("tshirt") || c.includes("t-shirt") || c.includes("baju") || c.includes("longsleeve")) {
+  if (
+    c.includes("kaos") ||
+    c.includes("tshirt") ||
+    c.includes("t-shirt") ||
+    c.includes("baju") ||
+    c.includes("longsleeve")
+  ) {
     return { mainCategory: "Brand", subCategory: "Baju" };
   }
 
-  if (c.includes("jogger") || c.includes("celana") || c.includes("pants") || n.includes("pants") || n.includes("celana")) {
+  if (
+    c.includes("jogger") ||
+    c.includes("celana") ||
+    c.includes("pants") ||
+    n.includes("pants") ||
+    n.includes("celana")
+  ) {
     return { mainCategory: "Brand", subCategory: "Celana" };
   }
 
-  if (c.includes("jaket") || c.includes("jacket") || n.includes("jacket") || n.includes("jaket")) {
+  if (
+    c.includes("jaket") ||
+    c.includes("jacket") ||
+    n.includes("jacket") ||
+    n.includes("jaket")
+  ) {
     return { mainCategory: "Brand", subCategory: "Jaket" };
   }
 
@@ -168,15 +224,149 @@ function classifyArticle(
   return { mainCategory: "Brand", subCategory: "Accessories" };
 }
 
+function buildBarcodeIndex(barcodeCsvText?: string) {
+  const entries: BarcodeEntry[] = [];
+  const bySku = new Map<string, BarcodeEntry>();
+  const byBarcode = new Map<string, BarcodeEntry[]>();
+
+  if (!barcodeCsvText) {
+    return { entries, bySku, byBarcode };
+  }
+
+  const parsed = Papa.parse<RawBarcodeRow>(barcodeCsvText, {
+    header: true,
+    skipEmptyLines: "greedy",
+  });
+
+  for (const row of parsed.data) {
+    const sku = cleanText(row.SKU);
+    const barcode = cleanText(row.Barcode);
+    if (!sku && !barcode) continue;
+
+    const entry: BarcodeEntry = {
+      sku,
+      skuLower: sku.toLowerCase(),
+      barcode,
+      barcodeLower: barcode.toLowerCase(),
+      size: cleanText(row.Size).toUpperCase(),
+      artikel: cleanText(row.Artikel),
+      category: cleanText(row.Category),
+      trailingNum: extractTrailingDigits(sku),
+    };
+
+    entries.push(entry);
+    if (entry.skuLower && !bySku.has(entry.skuLower)) {
+      bySku.set(entry.skuLower, entry);
+    }
+    if (entry.barcodeLower) {
+      const list = byBarcode.get(entry.barcodeLower) ?? [];
+      list.push(entry);
+      byBarcode.set(entry.barcodeLower, list);
+    }
+  }
+
+  return { entries, bySku, byBarcode };
+}
+
+function findMatchingBarcodeEntry(
+  sku: string,
+  articleName: string,
+  displayLabel: string,
+  index: ReturnType<typeof buildBarcodeIndex>,
+  usedEntries: Set<BarcodeEntry>
+): BarcodeEntry | undefined {
+  const skuLower = sku.toLowerCase();
+  const sizeToken = extractSizeToken(displayLabel);
+
+  // 1. Exact match SKU katalog === SKU barcode.csv
+  const exact = index.bySku.get(skuLower);
+  if (exact) {
+    usedEntries.add(exact);
+    return exact;
+  }
+
+  // 2. Match SKU katalog === Barcode di barcode.csv (misal HAI-LON-UNL-FRO-HEA-M)
+  const crossList = index.byBarcode.get(skuLower);
+  if (crossList && crossList.length > 0) {
+    const exactSizeMatch =
+      crossList.find((e) => !usedEntries.has(e) && e.size === sizeToken) ??
+      crossList.find((e) => !usedEntries.has(e));
+    if (exactSizeMatch) {
+      usedEntries.add(exactSizeMatch);
+      return exactSizeMatch;
+    }
+  }
+
+  // 3. Prefix match (contoh: katalog HSTXDCBWM <-> barcode HSTXDCBWM347)
+  const prefixMatch = index.entries.find(
+    (e) =>
+      !usedEntries.has(e) &&
+      skuLower.length >= 6 &&
+      e.skuLower.startsWith(skuLower) &&
+      /^\d+$/.test(e.skuLower.slice(skuLower.length))
+  );
+  if (prefixMatch) {
+    usedEntries.add(prefixMatch);
+    return prefixMatch;
+  }
+
+  // 4. Trailing SKU number + size + kemiripan nama artikel (contoh: Iron Voltage, Bonga Bonga, Fraud)
+  const trailingNum = extractTrailingDigits(sku);
+  if (trailingNum && trailingNum.length >= 2) {
+    const articleWords = new Set(tokenizeWords(articleName));
+    const numMatch = index.entries.find((e) => {
+      if (usedEntries.has(e)) return false;
+      if (e.trailingNum !== trailingNum) return false;
+      if (e.size && sizeToken && e.size !== sizeToken) return false;
+      const bcWords = tokenizeWords(e.artikel);
+      const overlap = bcWords.filter((w) => articleWords.has(w)).length;
+      return overlap >= 2;
+    });
+    if (numMatch) {
+      usedEntries.add(numMatch);
+      return numMatch;
+    }
+  }
+
+  // 5. Fallback nama artikel + size untuk kasus typo suffix pada barcode.csv (misal Unleash From Heaven XXL)
+  const articleWords = new Set(tokenizeWords(articleName));
+  if (sizeToken && articleWords.size >= 3) {
+    let best: BarcodeEntry | undefined;
+    let bestScore = 0;
+    for (const e of index.entries) {
+      if (usedEntries.has(e)) continue;
+      if (e.size !== sizeToken) continue;
+      const bcWords = tokenizeWords(e.artikel);
+      const overlap = bcWords.filter((w) => articleWords.has(w)).length;
+      if (overlap >= 3 && overlap > bestScore) {
+        best = e;
+        bestScore = overlap;
+      }
+    }
+    if (best) {
+      usedEntries.add(best);
+      return best;
+    }
+  }
+
+  return undefined;
+}
+
 /**
- * Parse teks CSV (format export Jubelio) menggunakan PapaParse
- * dan kelompokkan baris menjadi daftar artikel produk siap tampil.
+ * Parse teks CSV katalog (export Jubelio) menggunakan PapaParse,
+ * sinkronkan dengan barcode.csv (opsional), dan kelompokkan menjadi daftar artikel produk.
  */
-export function parseCatalogCsv(csvText: string): ProductArticle[] {
+export function parseCatalogCsv(
+  csvText: string,
+  barcodeCsvText?: string
+): ProductArticle[] {
   const parsed = Papa.parse<RawCsvRow>(csvText, {
     header: true,
     skipEmptyLines: "greedy",
   });
+
+  const barcodeIndex = buildBarcodeIndex(barcodeCsvText);
+  const usedBarcodeEntries = new Set<BarcodeEntry>();
 
   const groupMap = new Map<
     string,
@@ -184,6 +374,7 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
       itemGroupId: string;
       name: string;
       rawCategory: string;
+      barcodeCategory?: string;
       description: string;
       images: string[];
       variants: ProductVariant[];
@@ -216,12 +407,31 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
       .map((u) => cleanText(u))
       .filter((u) => u.length > 0 && /^https?:\/\//i.test(u));
 
+    const matchedBarcode = findMatchingBarcodeEntry(
+      sku,
+      name,
+      displayLabel,
+      barcodeIndex,
+      usedBarcodeEntries
+    );
+
+    const altCodes: string[] = [];
+    if (matchedBarcode) {
+      if (
+        matchedBarcode.sku &&
+        matchedBarcode.skuLower !== sku.toLowerCase()
+      ) {
+        altCodes.push(matchedBarcode.sku);
+      }
+    }
+
     let group = groupMap.get(groupKey);
     if (!group) {
       group = {
         itemGroupId,
         name,
         rawCategory,
+        barcodeCategory: matchedBarcode?.category || undefined,
         description,
         images: [],
         variants: [],
@@ -229,12 +439,14 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
       groupMap.set(groupKey, group);
     }
 
-    // Simpan deskripsi terpanjang jika ada baris yang deskripsinya lebih lengkap
+    if (!group.barcodeCategory && matchedBarcode?.category) {
+      group.barcodeCategory = matchedBarcode.category;
+    }
+
     if (description.length > group.description.length) {
       group.description = description;
     }
 
-    // Gabungkan galeri foto Image 1 - Image 5 tanpa duplikat
     for (const imgUrl of rowImages) {
       if (!group.images.includes(imgUrl)) {
         group.images.push(imgUrl);
@@ -244,6 +456,8 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
     group.variants.push({
       itemId,
       sku,
+      barcode: matchedBarcode?.barcode || undefined,
+      altCodes: altCodes.length > 0 ? altCodes : undefined,
       variation: rawVariation || displayLabel,
       displayLabel,
       sellPrice,
@@ -254,7 +468,6 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
   const articles: ProductArticle[] = [];
 
   for (const [groupKey, group] of groupMap.entries()) {
-    // Urutkan varian ukuran secara natural (S, M, L, XL, XXL, dst.)
     const sortedVariants = [...group.variants].sort((a, b) => {
       const sa = getVariationSortScore(a.displayLabel);
       const sb = getVariationSortScore(b.displayLabel);
@@ -273,10 +486,24 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
     const primarySku =
       firstInStock?.sku || sortedVariants[0]?.sku || "";
 
+    const allSkus = Array.from(
+      new Set(
+        sortedVariants.flatMap((v) => [v.sku, ...(v.altCodes ?? [])]).filter(Boolean)
+      )
+    );
+    const allBarcodes = Array.from(
+      new Set(
+        sortedVariants
+          .map((v) => v.barcode)
+          .filter((b): b is string => Boolean(b))
+      )
+    );
+
     const { mainCategory, subCategory } = classifyArticle(
       group.name,
       group.rawCategory,
-      group.description
+      group.description,
+      group.barcodeCategory
     );
 
     articles.push({
@@ -284,7 +511,8 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
       itemGroupId: group.itemGroupId,
       name: group.name,
       primarySku,
-      allSkus: sortedVariants.map((v) => v.sku).filter(Boolean),
+      allSkus,
+      allBarcodes,
       rawCategory: group.rawCategory,
       mainCategory,
       subCategory,
@@ -298,7 +526,6 @@ export function parseCatalogCsv(csvText: string): ProductArticle[] {
     });
   }
 
-  // Urutkan default: produk ready stock & punya gambar tampil lebih dulu, lalu alfabetis
   return articles.sort((a, b) => {
     if (a.hasStock !== b.hasStock) return a.hasStock ? -1 : 1;
     if (a.images.length > 0 !== b.images.length > 0) {
@@ -332,7 +559,8 @@ export function formatWarehouseStockStatus(totalStock: number): string {
 }
 
 /**
- * Mencocokkan hasil scan QR Code secara case-insensitive dengan SKU varian.
+ * Mencocokkan hasil scan QR Code / Barcode secara case-insensitive
+ * terhadap kode Barcode (dari barcode.csv), SKU utama, maupun alias SKU varian.
  */
 export function findArticleAndVariantBySku(
   articles: ProductArticle[],
@@ -341,17 +569,30 @@ export function findArticleAndVariantBySku(
   const normalized = rawCode.trim().toLowerCase();
   if (!normalized) return null;
 
-  // 1. Exact case-insensitive match dengan SKU varian
+  // 1. Exact case-insensitive match terhadap Barcode (HS-2026-xxxxx, HSR-2026-xxxxx, dll.)
   for (const article of articles) {
     const idx = article.variants.findIndex(
-      (v) => v.sku.trim().toLowerCase() === normalized
+      (v) => v.barcode && v.barcode.trim().toLowerCase() === normalized
     );
     if (idx !== -1) {
       return { article, variantIndex: idx };
     }
   }
 
-  // 2. Fallback: jika QR berisi teks/URL yang memuat kode SKU di dalamnya (pilih SKU terpanjang agar akurat)
+  // 2. Exact case-insensitive match terhadap SKU utama atau altCodes varian
+  for (const article of articles) {
+    const idx = article.variants.findIndex((v) => {
+      if (v.sku.trim().toLowerCase() === normalized) return true;
+      return (v.altCodes ?? []).some(
+        (code) => code.trim().toLowerCase() === normalized
+      );
+    });
+    if (idx !== -1) {
+      return { article, variantIndex: idx };
+    }
+  }
+
+  // 3. Fallback: jika QR berisi URL/teks multi-baris yang memuat Barcode atau SKU di dalamnya
   let bestMatch: {
     article: ProductArticle;
     variantIndex: number;
@@ -361,13 +602,18 @@ export function findArticleAndVariantBySku(
   for (const article of articles) {
     for (let idx = 0; idx < article.variants.length; idx++) {
       const v = article.variants[idx];
-      const skuLower = v.sku.trim().toLowerCase();
-      if (
-        skuLower.length >= 4 &&
-        normalized.includes(skuLower) &&
-        (!bestMatch || skuLower.length > bestMatch.len)
-      ) {
-        bestMatch = { article, variantIndex: idx, len: skuLower.length };
+      const candidates = [v.barcode, v.sku, ...(v.altCodes ?? [])]
+        .filter((c): c is string => Boolean(c))
+        .map((c) => c.trim().toLowerCase());
+
+      for (const candidate of candidates) {
+        if (
+          candidate.length >= 4 &&
+          normalized.includes(candidate) &&
+          (!bestMatch || candidate.length > bestMatch.len)
+        ) {
+          bestMatch = { article, variantIndex: idx, len: candidate.length };
+        }
       }
     }
   }

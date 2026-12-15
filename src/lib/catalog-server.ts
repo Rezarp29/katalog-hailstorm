@@ -4,10 +4,22 @@ import { parseCatalogCsv } from "@/lib/catalog";
 import type { ProductArticle } from "@/types/catalog";
 
 /**
- * Membaca file public/data/katalog.csv di sisi server dan mem-parse-nya dengan PapaParse.
+ * Membaca public/data/katalog.csv dan public/data/barcode.csv di sisi server
+ * lalu menyinkronkannya menggunakan PapaParse.
  */
 export function loadCatalogFromPublicCsv(): ProductArticle[] {
   const csvFilePath = path.join(process.cwd(), "public", "data", "katalog.csv");
+  const barcodeFilePath = path.join(
+    process.cwd(),
+    "public",
+    "data",
+    "barcode.csv"
+  );
+
   const csvContent = fs.readFileSync(csvFilePath, "utf8");
-  return parseCatalogCsv(csvContent);
+  const barcodeContent = fs.existsSync(barcodeFilePath)
+    ? fs.readFileSync(barcodeFilePath, "utf8")
+    : undefined;
+
+  return parseCatalogCsv(csvContent, barcodeContent);
 }

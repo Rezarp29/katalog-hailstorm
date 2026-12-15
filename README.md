@@ -11,7 +11,7 @@ Web katalog resmi reseller & pembelian satuan Hailstorm berbasis **Next.js (App 
   - Admin Pembelian Satuan: `0823-1777-7710`
 
 ## Cara Update Data Katalog
-1. Ganti file `public/data/katalog.csv` dengan file export Jubelio terbaru (pastikan nama file huruf kecil `katalog.csv`).
+1. Ganti file `public/data/katalog.csv` (export Jubelio) dan/atau `public/data/barcode.csv` (daftar kode barcode per SKU/size).
 2. Commit & push ke branch `main` di GitHub — Vercel akan otomatis rebuild dan memperbarui katalog.
 
 ## Konfigurasi Nomor WhatsApp

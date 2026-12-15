@@ -37,6 +37,7 @@ export const SITE_CONFIG = {
     logoText: "/assets/logo-text.svg",
     logoEmblem: "/assets/logo-gs.svg",
     csvPath: "/data/katalog.csv",
+    barcodeCsvPath: "/data/barcode.csv",
   },
 } as const;
 
