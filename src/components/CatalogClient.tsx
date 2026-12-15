@@ -212,32 +212,10 @@ export function CatalogClient({ initialArticles }: CatalogClientProps) {
                   {SITE_CONFIG.catalogLabel}
                 </span>
               </button>
-
-              {/* Tombol WA ringkas di mobile */}
-              <div className="flex items-center gap-1.5 md:hidden">
-                <a
-                  href={buildWhatsAppGeneralUrl("reseller")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg bg-[#22c55e] px-2 py-1.5 font-mono text-[10px] font-bold text-black transition active:scale-[0.97]"
-                >
-                  <MessageCircle className="h-3 w-3 fill-current" />
-                  <span>Reseller</span>
-                </a>
-                <a
-                  href={buildWhatsAppGeneralUrl("retail")}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1 rounded-lg border border-zinc-700 bg-zinc-900 px-2 py-1.5 font-mono text-[10px] font-semibold text-zinc-100 transition hover:border-white"
-                >
-                  <MessageCircle className="h-3 w-3" />
-                  <span>Satuan</span>
-                </a>
-              </div>
             </div>
 
-            {/* Kolom Pencarian Cepat + Tombol Scan QR + Tombol WA Desktop */}
-            <div className="flex flex-1 items-center gap-2 md:max-w-xl md:justify-end">
+            {/* Kolom Pencarian Cepat + Tombol Scan QR */}
+            <div className="flex flex-1 items-center gap-2 md:max-w-lg md:justify-end">
               <div className="relative flex-1">
                 <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-zinc-500" />
                 <input
@@ -270,27 +248,6 @@ export function CatalogClient({ initialArticles }: CatalogClientProps) {
                 <Camera className="h-4 w-4" />
                 <span>Scan QR</span>
               </button>
-
-              <a
-                href={buildWhatsAppGeneralUrl("reseller")}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`${SITE_CONFIG.whatsapp.reseller.label}: ${SITE_CONFIG.whatsapp.reseller.displayNumber}`}
-                className="hidden h-10 shrink-0 items-center gap-1.5 rounded-lg bg-[#22c55e] px-3 font-mono text-xs font-bold text-black transition hover:bg-[#16a34a] md:inline-flex"
-              >
-                <MessageCircle className="h-4 w-4 fill-current" />
-                <span>WA Reseller</span>
-              </a>
-              <a
-                href={buildWhatsAppGeneralUrl("retail")}
-                target="_blank"
-                rel="noopener noreferrer"
-                title={`${SITE_CONFIG.whatsapp.retail.label}: ${SITE_CONFIG.whatsapp.retail.displayNumber}`}
-                className="hidden h-10 shrink-0 items-center gap-1.5 rounded-lg border border-zinc-700 bg-zinc-900 px-3 font-mono text-xs font-semibold text-zinc-100 transition hover:border-white hover:bg-white hover:text-black lg:inline-flex"
-              >
-                <MessageCircle className="h-4 w-4" />
-                <span>WA Satuan</span>
-              </a>
             </div>
           </div>
 
